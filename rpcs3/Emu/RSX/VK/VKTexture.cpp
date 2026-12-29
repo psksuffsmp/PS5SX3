@@ -106,6 +106,109 @@ namespace vk
 		copy.imageSubresource.mipLevel++;
 	}
 
+#ifdef RPCS3_PLATFORM_PS5
+	// PS5SX3: RADV's meta copy converts a color <-> depth/stencil copy through a single-channel
+	// color format (R8/R16/R32) and traps (ud2) on any other color format, e.g. FUSE (BLUS31040)
+	// copying between B8G8R8A8_UNORM and a depth-stencil surface. Such copies are routed through
+	// copy_image_typeless() below, but only where that buffer path carries them bit-exactly:
+	// matching texel widths, and the full depth/stencil aspect for packed depth-stencil formats
+	// (its gather/scatter helpers require both aspects together).
+	static bool ps5_radv_meta_copy_supports_color_format(VkFormat format)
+	{
+		switch (format)
+		{
+		case VK_FORMAT_R8_UNORM:
+		case VK_FORMAT_R8_SNORM:
+		case VK_FORMAT_R8_UINT:
+		case VK_FORMAT_R8_SINT:
+		case VK_FORMAT_R16_UNORM:
+		case VK_FORMAT_R16_SNORM:
+		case VK_FORMAT_R16_UINT:
+		case VK_FORMAT_R16_SINT:
+		case VK_FORMAT_R16_SFLOAT:
+		case VK_FORMAT_R32_UINT:
+		case VK_FORMAT_R32_SINT:
+		case VK_FORMAT_R32_SFLOAT:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	static bool ps5_typeless_can_carry_color_depth_copy(vk::image* src, vk::image* dst,
+		const coord3i& src_rect, const coord3i& dst_rect,
+		VkImageAspectFlags src_transfer_mask, VkImageAspectFlags dst_transfer_mask)
+	{
+		if (src_rect.is_flipped() || dst_rect.is_flipped())
+		{
+			return false;
+		}
+
+		const bool src_is_color = (src->aspect() & VK_IMAGE_ASPECT_COLOR_BIT) != 0;
+		const bool dst_is_color = (dst->aspect() & VK_IMAGE_ASPECT_COLOR_BIT) != 0;
+
+		if (src_is_color == dst_is_color)
+		{
+			return false;
+		}
+
+		vk::image* color = src_is_color ? src : dst;
+		vk::image* depth = src_is_color ? dst : src;
+		const VkImageAspectFlags color_mask = (src_is_color ? src_transfer_mask : dst_transfer_mask) & color->aspect();
+		const VkImageAspectFlags depth_mask = (src_is_color ? dst_transfer_mask : src_transfer_mask) & depth->aspect();
+
+		if (!(color_mask & VK_IMAGE_ASPECT_COLOR_BIT) || ps5_radv_meta_copy_supports_color_format(color->format()))
+		{
+			return false;
+		}
+
+		switch (depth->format())
+		{
+		case VK_FORMAT_D16_UNORM:
+		case VK_FORMAT_D32_SFLOAT:
+		{
+			if (depth_mask != VK_IMAGE_ASPECT_DEPTH_BIT)
+			{
+				return false;
+			}
+
+			switch (color->format())
+			{
+			case VK_FORMAT_R8G8_UNORM:
+			case VK_FORMAT_R8G8_SNORM:
+			case VK_FORMAT_A1R5G5B5_UNORM_PACK16:
+			case VK_FORMAT_R4G4B4A4_UNORM_PACK16:
+			case VK_FORMAT_R5G6B5_UNORM_PACK16:
+			case VK_FORMAT_R5G5B5A1_UNORM_PACK16:
+				return true;
+			default:
+				return false;
+			}
+		}
+		case VK_FORMAT_D24_UNORM_S8_UINT:
+		case VK_FORMAT_D32_SFLOAT_S8_UINT:
+		{
+			if (depth_mask != (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT))
+			{
+				return false;
+			}
+
+			switch (color->format())
+			{
+			case VK_FORMAT_R8G8B8A8_UNORM:
+			case VK_FORMAT_B8G8R8A8_UNORM:
+			case VK_FORMAT_B8G8R8A8_SRGB:
+				return true;
+			default:
+				return false;
+			}
+		}
+		default:
+			return false;
+		}
+	}
+#endif
+
 	u64 calculate_working_buffer_size(u64 base_size, VkImageAspectFlags aspect)
 	{
 		if (aspect & (VK_IMAGE_ASPECT_STENCIL_BIT | VK_IMAGE_ASPECT_DEPTH_BIT))
@@ -561,6 +664,24 @@ namespace vk
 		const rsx::image_copy_subresource_layers& mip_layers,
 		VkImageAspectFlags src_transfer_mask, VkImageAspectFlags dst_transfer_mask)
 	{
+#ifdef RPCS3_PLATFORM_PS5
+		// PS5SX3: RADV's meta copy traps on a color <-> depth/stencil copy whose color format is not
+		// single-channel (see ps5_typeless_can_carry_color_depth_copy). Carry those through the
+		// typeless buffer path instead of vkCmdCopyImage.
+		if (ps5_typeless_can_carry_color_depth_copy(src, dst, src_rect, dst_rect, src_transfer_mask, dst_transfer_mask))
+		{
+			if (static atomic_t<bool> s_logged{}; !s_logged.exchange(true))
+			{
+				rsx_log.warning("[PS5SX3] Routing color/depth image copy through typeless transfer (src format 0x%x aspect 0x%x, dst format 0x%x aspect 0x%x)",
+					static_cast<u32>(src->format()), static_cast<u32>(src->aspect()),
+					static_cast<u32>(dst->format()), static_cast<u32>(dst->aspect()));
+			}
+
+			copy_image_typeless(cmd, src, dst, src_rect, dst_rect, mip_layers, src_transfer_mask, dst_transfer_mask);
+			return;
+		}
+#endif
+
 		// NOTE: src_aspect should match dst_aspect according to spec but some drivers seem to work just fine with the mismatch
 		if (const u32 aspect_bridge = (src->aspect() | dst->aspect());
 			(aspect_bridge & VK_IMAGE_ASPECT_COLOR_BIT) == 0 &&
