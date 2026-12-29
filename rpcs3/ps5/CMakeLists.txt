@@ -124,7 +124,7 @@ endif()
 # The HUD of every game (video/ps5_hud.cpp): the FPS and RES box forced on in the performance overlay. Always built, also with the watermark OFF.
 # The testing build's watermark (video/ps5_watermark.cpp): "PS5SX3 TEST BUILD n" and the Discord link in the middle of every game.
 # OFF builds without it (no overlay, no text in the binary).
-option(RPCS3_PS5_TEST_WATERMARK "Show the testing build's watermark in every game (RPCS3-PS5)" ON)
+option(RPCS3_PS5_TEST_WATERMARK "Show the testing build's watermark in every game (RPCS3-PS5)" OFF)
 if(NOT RPCS3_PS5_TEST_WATERMARK)
     target_compile_definitions(rpcs3_emu PUBLIC PS5SX3_NO_WATERMARK=1)
 endif()
