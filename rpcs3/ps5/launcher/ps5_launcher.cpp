@@ -2359,9 +2359,10 @@ namespace ps5::launcher
 			return sceSystemServiceParamGetInt(1, &value[0]) == 0 ? value[0] : -1;
 		}
 
-		// A Japanese/Korean/Chinese title needs a font Inter has no glyphs for. The PS3 firmware the person installed has one; it is read
-		// from there when it is (nothing of it is kept or copied).
-		std::vector<uint8_t> find_fallback_font()
+		// A Japanese/Korean/Chinese title, and the menu in Simplified Chinese, need a font Inter has no glyphs for. The PS3 firmware the
+		// person installed has them (SCE-PS3-DH-R-CGB for Simplified Chinese, SCE-PS3-SR-R-JPN for Japanese titles); they are read from
+		// there when they are (nothing of them is kept or copied).
+		std::vector<uint8_t> find_fallback_font(const char* prefix)
 		{
 			const std::string dir = ps5::paths::emulator_dir() + "dev_flash/data/font/";
 
@@ -2375,7 +2376,7 @@ namespace ps5::launcher
 				std::string name = entry.name;
 				std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
 
-				if (name.starts_with("SCE-PS3-SR-R-JPN") && name.ends_with(".TTF"))
+				if (name.starts_with(prefix) && name.ends_with(".TTF"))
 				{
 					if (const fs::file f(dir + entry.name); f && f.size() > 0 && f.size() < (64u << 20))
 					{
@@ -2546,8 +2547,10 @@ namespace ps5::launcher
 			sound_player sounds;
 			shelf::text_atlas atlas;
 			std::vector<uint8_t> fallback_font;
+			std::vector<uint8_t> chinese_font; // SCE-PS3-DH-R-CGB, when the firmware has it
 			bool cyrillic = false; // the menu's own fonts draw Russian (text_atlas::face_has): it is offered then
 			bool greek = false;    // and Greek
+			bool chinese = false;  // the firmware's Simplified Chinese font loaded: Simplified Chinese is offered then
 			bool splash_hidden = false;
 			std::string notice; // shown on the next screen
 			bool notice_problem = false; // PS5SX3 TB9: the notice is why a start failed, in game_entry::problem's words (the menu translates it)
@@ -2574,7 +2577,7 @@ namespace ps5::launcher
 			const shelf::lang console = shelf::lang_of_console(console_system_language());
 			const std::string setting = app.state.setting("language", "system");
 			const shelf::lang chosen = setting == "system" ? console : shelf::lang_from_code(setting, console);
-			return (!shelf::lang_is_cyrillic(chosen) || app.cyrillic) && (!shelf::lang_is_greek(chosen) || app.greek) ? chosen : shelf::lang::en;
+			return (!shelf::lang_is_cyrillic(chosen) || app.cyrillic) && (!shelf::lang_is_greek(chosen) || app.greek) && (!shelf::lang_is_chinese(chosen) || app.chinese) ? chosen : shelf::lang::en;
 		}
 
 		// Who asks the helper (the request's "from", for its log): this title's ID, a tile's own in a tile's process.
@@ -3501,7 +3504,7 @@ namespace ps5::launcher
 			const int console_language = console_system_language();
 			const shelf::lang console_lang = shelf::lang_of_console(console_language);
 			ui.set_console_language(console_lang);
-			ui.set_scripts(app.cyrillic, app.greek);
+			ui.set_scripts(app.cyrillic, app.greek, app.chinese);
 			ui.set_setting_default("trophy_popups", ps5::trophies::popups_name(app.yml_popups));
 			ui.set_setting_default("frame_gen", frame_generation_default(app));
 			// PS5SX3 TB19: ps5.yml's Dedicated PPU Core, when it sets it, is what every game gets (it wins over the row): the row shows it
@@ -5071,12 +5074,21 @@ namespace ps5::launcher
 		apply_disc_insert(app);            // PS5SX3 TB15.2: and what it does with a new disc (TB18.1: every disc put in)
 		folder_page(app);                  // (and the folders a disc request may name)
 		app.yml_popups = ps5::trophies::get_popups();
-		app.fallback_font = find_fallback_font();
+		app.chinese_font = find_fallback_font("SCE-PS3-DH-R-CGB");
+		app.fallback_font = find_fallback_font("SCE-PS3-SR-R-JPN");
 		shelf::load_embedded_fonts(app.atlas);
 		// Russian and Greek are offered when the menu's own fonts can draw them (a capital Zhe, an alpha with tonos), in every face it uses.
 		app.cyrillic = app.atlas.face_has(shelf::face::regular, 0x0416) && app.atlas.face_has(shelf::face::display_bold, 0x0416);
 		app.greek = app.atlas.face_has(shelf::face::regular, 0x03AC) && app.atlas.face_has(shelf::face::display_bold, 0x03AC);
 		ps5::log::info("LAUNCHER", "menu fonts: Cyrillic %s, Greek %s (Russian and Greek are offered only with them)", app.cyrillic ? "yes" : "no", app.greek ? "yes" : "no");
+
+		// Simplified Chinese first, so its glyphs are the Simplified forms; the Japanese font still draws what it has not (kana, Korean).
+		if (!app.chinese_font.empty())
+		{
+			app.chinese = app.atlas.add_fallback(app.chinese_font.data());
+		}
+
+		ps5::log::info("LAUNCHER", "menu fonts: Simplified Chinese %s (offered only with the firmware SCE-PS3-DH-R-CGB)", app.chinese ? "yes" : "no");
 
 		if (!app.fallback_font.empty())
 		{

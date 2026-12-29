@@ -1,11 +1,12 @@
 // RPCS3-PS5 launcher ("the shelf"): the menu's languages. A text of the menu is found by its English in its language's table, and the
 // texts made from numbers or pieces (a game's last play, a count, a date, a trophy notification, the RPCN account's messages) are that
-// language's formats. French since PS5SX3 PR #2; Spanish, German, Italian, Russian and Greek since 2026-10-17, Ukrainian since TB15.3 (AI-assisted). The tables
+// language's formats. French since PS5SX3 PR #2; Spanish, German, Italian, Russian and Greek since 2026-10-17, Ukrainian since TB15.3 (AI-assisted), Simplified Chinese since 2026-12-30 (the TB24.1 Chinese table, recovered into zh.json). The tables
 // are rpcs3/ps5/shelf/lang/<code>.json, made into shelf_lang_tables.inc by tools/ps5/shelf/make-lang.py (which refuses a language that
 // lacks a text or a format, or whose numbers do not match the English's).
 //
 // Nothing here reads a file or knows the console: the launcher says which language the console is set to (lang_of_console) and whether
-// the menu's fonts can draw Cyrillic and Greek (Russian and Greek are only offered when they can).
+// the menu's fonts can draw Cyrillic and Greek and whether the firmware's Simplified Chinese font is there (Russian, Greek and
+// Simplified Chinese are only offered when they can).
 //
 // Copyright (C) 2026 swordpdf
 // SPDX-License-Identifier: GPL-2.0-only
@@ -29,20 +30,22 @@ namespace shelf
 		ru,
 		el,
 		uk, // PS5SX3 TB15.3
+		zh, // Simplified Chinese
 		count
 	};
 
 	constexpr int k_lang_count = static_cast<int>(lang::count);
 
-	const char* lang_code(lang l);    // the "language" setting's value: "en", "fr", "es", "de", "it", "ru", "el", "uk"
+	const char* lang_code(lang l);    // the "language" setting's value: "en", "fr", "es", "de", "it", "ru", "el", "uk", "zh"
 	const char* lang_name(lang l);    // its own name, as the language menu lists it: "Español"
 	const char* lang_english(lang l); // for the logs: "Spanish"
 	lang lang_from_code(std::string_view code, lang otherwise = lang::en);
 	bool lang_is_cyrillic(lang l);    // Russian, Ukrainian
 	bool lang_is_greek(lang l);       // Greek
+	bool lang_is_chinese(lang l);     // Simplified Chinese
 
 	// The PS5's system language (SceSystemParamLang, sceSystemServiceParamGetInt id 1) as the menu's: 2 and 22 French, 3 and 20 Spanish,
-	// 4 German, 5 Italian, 8 Russian, 25 Greek, 30 Ukrainian; English for every other (the menu has no table for it).
+	// 4 German, 5 Italian, 8 Russian, 10 Chinese (Traditional) and 11 Chinese (Simplified) both the Simplified table, 25 Greek, 30 Ukrainian; English for every other (the menu has no table for it).
 	lang lang_of_console(int sce_language);
 
 	// ---- the games' language (PS5SX3 TB8) ----

@@ -353,10 +353,10 @@ namespace shelf
 				{"updates", "Game updates", "When RPCS3 starts, each game's updates are looked for on Sony's update server, the way a PS3 does it, and installed.", false,
 					{{"Automatic", "on"}, {"Off", "off"}}},
 				// PS5SX3 PR #2: the menu's language. Its first choice, the default, follows the console (ui::language()).
-				// 2026-10-17: Spanish, German, Italian, Russian and Greek too, TB15.3 Ukrainian (shelf_lang.h); each in its own language, never translated.
+				// 2026-10-17: Spanish, German, Italian, Russian and Greek too, TB15.3 Ukrainian, 2026-12-30 Simplified Chinese (shelf_lang.h); each in its own language, never translated.
 				{"language", "Language", "The language of this menu. Same as the console: the PS5's system language when this menu has it, otherwise English.", false,
 					{{"Same as the console", "system"}, {"English", "en"}, {"Français", "fr"}, {"Español", "es"}, {"Deutsch", "de"}, {"Italiano", "it"},
-						{"Русский", "ru"}, {"Ελληνικά", "el"}, {"Українська", "uk"}}},
+						{"Русский", "ru"}, {"Ελληνικά", "el"}, {"Українська", "uk"}, {"简体中文", "zh"}}},
 				// PS5SX3 TB8: the language the games are told the PS3 is set to (RPCS3's System: Language; the launcher sets it before each game).
 				{"game_lang", "Game language", "The language games are told the PS3 is set to: most show their menus and subtitles in it when they have it. Same as the console: the PS5's system language, or English (US) when the PS3 does not have it. A Language set in ps5.yml or in a game's own configuration file wins.", false,
 					game_language_choices()},
@@ -6249,7 +6249,7 @@ namespace shelf
 				for (const option_choice& c : r->choices)
 				{
 					// The language menu: each language in its own language (only "Same as the console" is translated), Russian and Greek
-					// only when the menu's fonts can draw them.
+					// only when the menu's fonts can draw them, Simplified Chinese only with its firmware font.
 					const bool a_language = std::string_view(r->id) == "language" && c.value != "system";
 
 					if (a_language && !language_available(lang_from_code(c.value)))

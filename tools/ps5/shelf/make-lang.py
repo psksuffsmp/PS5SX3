@@ -2,7 +2,7 @@
 # RPCS3-PS5 launcher: makes rpcs3/ps5/shelf/shelf_lang_tables.inc from the menu's languages, rpcs3/ps5/shelf/lang/<code>.json:
 #
 #   en.json   the formats in English (the texts made from numbers or pieces: see shelf_lang.h, struct lang_formats)
-#   fr.json   French (the shipped table of PS5SX3 PR #2), es.json, de.json, it.json, ru.json, el.json, uk.json:
+#   fr.json   French (the shipped table of PS5SX3 PR #2), es.json, de.json, it.json, ru.json, el.json, uk.json, zh.json:
 #             {"language": "<code>", "strings": {"<English text>": "<translation>", ...}, "formats": {"<key>": ..., ...}}
 #
 # The English texts of fr.json's "strings" are the menu's texts: every language must have exactly those, and every format key of
@@ -24,7 +24,7 @@ shelf = os.path.join(root, "rpcs3", "ps5", "shelf")
 lang_dir = os.path.join(shelf, "lang")
 out_path = os.path.join(shelf, "shelf_lang_tables.inc")
 
-LANGS = ["en", "fr", "es", "de", "it", "ru", "el", "uk"]   # the order of enum class shelf::lang
+LANGS = ["en", "fr", "es", "de", "it", "ru", "el", "uk", "zh"]   # the order of enum class shelf::lang
 PLURAL_CATEGORIES = {"ru": ("one", "few", "many"), "uk": ("one", "few", "many")}   # the others: one, other
 SPEC = re.compile(r"%(?:%|[-+ #0]*\d*(?:\.\d+)?(?:ll|l|z)?[dsu])")
 

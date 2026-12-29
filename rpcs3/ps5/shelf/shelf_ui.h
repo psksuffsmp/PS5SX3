@@ -201,16 +201,17 @@ namespace shelf
 		void set_clock_12h(bool twelve_hour) { m_clock_12h = twelve_hour; }
 		void set_launch_status(const std::string& text) { m_launch_status = text; }
 
-		// The menu's language (PS5SX3 PR #2; seven since 2026-10-17, shelf_lang.h): the "language" setting, or with "Same as the console"
-		// (its default) the PS5's system language when the menu has it. Russian and Greek only when the menu's fonts can draw them
-		// (set_scripts: the launcher asks the text atlas); otherwise English.
+		// The menu's language (PS5SX3 PR #2, shelf_lang.h): the "language" setting, or with "Same as the console" (its default) the
+		// PS5's system language when the menu has it. Russian and Greek only when the menu's fonts can draw them, Simplified Chinese
+		// only with the firmware's Simplified Chinese font (set_scripts: the launcher asks the text atlas); otherwise English.
 		void set_console_language(lang l) { m_console_lang = l; }
-		void set_scripts(bool cyrillic, bool greek)
+		void set_scripts(bool cyrillic, bool greek, bool chinese)
 		{
 			m_cyrillic = cyrillic;
 			m_greek = greek;
+			m_chinese = chinese;
 		}
-		bool language_available(lang l) const { return (!lang_is_cyrillic(l) || m_cyrillic) && (!lang_is_greek(l) || m_greek); }
+		bool language_available(lang l) const { return (!lang_is_cyrillic(l) || m_cyrillic) && (!lang_is_greek(l) || m_greek) && (!lang_is_chinese(l) || m_chinese); }
 
 		// What a settings row shows, and starts from, while the person has not set it: the program's own default when it is not the row's
 		// first choice ("trophy_popups": what ps5.yml's "Trophy Popups" says, which the games get while the row is not set).
@@ -863,6 +864,7 @@ namespace shelf
 		lang m_console_lang = lang::en;
 		bool m_cyrillic = false; // the menu's fonts draw Russian (set_scripts)
 		bool m_greek = false;    // and Greek
+		bool m_chinese = false;  // the firmware's Simplified Chinese font is loaded
 		std::map<std::string, std::string> m_setting_defaults; // set_setting_default()
 		mutable std::set<std::string, std::less<>> m_untranslated_seen; // localize(): the misses reported this session
 		mutable std::vector<std::string> m_untranslated;               // and the ones not taken yet

@@ -39,6 +39,7 @@ namespace shelf
 			{"ru", "Русский", "Russian"},
 			{"el", "Ελληνικά", "Greek"},
 			{"uk", "Українська", "Ukrainian"},
+			{"zh", "简体中文", "Chinese (Simplified)"},
 		};
 
 		static_assert(sizeof(k_names) / sizeof(k_names[0]) == static_cast<size_t>(k_lang_count));
@@ -89,6 +90,11 @@ namespace shelf
 		return l == lang::el;
 	}
 
+	bool lang_is_chinese(lang l)
+	{
+		return l == lang::zh;
+	}
+
 	lang lang_of_console(int sce_language)
 	{
 		switch (sce_language)
@@ -105,6 +111,9 @@ namespace shelf
 			return lang::it;
 		case 8:
 			return lang::ru;
+		case 10: // Chinese (Traditional): the menu has the Simplified table
+		case 11: // Chinese (Simplified)
+			return lang::zh;
 		case 25:
 			return lang::el;
 		case 30: // Ukrainian (the PS5's)
